@@ -538,6 +538,11 @@
     "Monitoring Medication": {
       "type": "CallSubmodule",
       "submodule": "hiv/hiv_oi_prophylaxis",
+      "direct_transition": "Monitoring AIDS-Defining Illnesses"
+    },
+    "Monitoring AIDS-Defining Illnesses": {
+      "type": "CallSubmodule",
+      "submodule": "hiv/hiv_aids_defining_illnesses",
       "complex_transition": [
         {
           "condition": {

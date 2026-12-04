@@ -1,0 +1,652 @@
+{
+  "name": "hiv_aids_defining_illnesses",
+  "remarks": [
+    "A simplified AIDS-defining illness model for adults and adolescents with diagnosed HIV.",
+    "Called within hiv_care monitoring encounters, using existing HIV, CD4 and prophylaxis attributes.",
+    "No independent HIV incidence, ART, prophylaxis prescriptions or mortality are introduced.",
+    "CD4 < 200 cells/uL records AIDS permanently. New PCP, esophageal candidiasis and Kaposi sarcoma",
+    "are restricted to CD4 < 200; toxoplasmic encephalitis also requires positive serology and CD4 < 100;",
+    "disseminated MAC requires CD4 < 50. These risk gates are modeling simplifications, not exclusions",
+    "from the clinical AIDS case definition. Active prophylaxis lowers PCP, toxoplasmosis and MAC risk.",
+    "PCP, toxoplasmosis and candidiasis resolve at the next monitoring visit (3-6 months).",
+    "MAC and Kaposi sarcoma remain active; treatment, relapse and recovery for them are not modeled.",
+    "This module records diagnoses and selected diagnostic procedures only. Existing HIV care remains unchanged.",
+    "Per-visit probabilities are illustrative synthetic-data parameters, not a calibrated clinical model.",
+    "The unprotected PCP parameter (0.084) follows a reported six-month risk; other probabilities and",
+    "prophylaxis reductions are illustrative. Visits vary in length and risks are not time-normalized.",
+    "Sources for staging and CD4 risk thresholds:",
+    "https://www.cdc.gov/mmwr/preview/mmwrhtml/rr6303a1.htm",
+    "https://clinicalinfo.hiv.gov/en/guidelines/hiv-clinical-guidelines-adult-and-adolescent-opportunistic-infections",
+    "Phair J et al. N Engl J Med 1990;322:161-165. https://doi.org/10.1056/NEJM199001183220304"
+  ],
+  "states": {
+    "Initial": {
+      "type": "Initial",
+      "conditional_transition": [
+        {
+          "transition": "Terminal",
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Not",
+                "condition": {
+                  "condition_type": "Attribute",
+                  "attribute": "hiv_infection",
+                  "operator": "==",
+                  "value": true
+                }
+              },
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_cd4",
+                "operator": "is nil"
+              },
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_cd4",
+                "operator": "<",
+                "value": 0
+              },
+              {
+                "condition_type": "Age",
+                "operator": "<",
+                "quantity": 13,
+                "unit": "years"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Check PCP Resolution"
+        }
+      ]
+    },
+    "Terminal": {
+      "type": "Terminal"
+    },
+    "Check PCP Resolution": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "transition": "End PCP",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Check Toxoplasmosis Resolution"
+        }
+      ]
+    },
+    "End PCP": {
+      "type": "ConditionEnd",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "415125002",
+          "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+        }
+      ],
+      "direct_transition": "Check Toxoplasmosis Resolution"
+    },
+    "Check Toxoplasmosis Resolution": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "transition": "End Toxoplasmosis",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "192701001",
+                "display": "Toxoplasma encephalitis (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Check Candidiasis Resolution"
+        }
+      ]
+    },
+    "End Toxoplasmosis": {
+      "type": "ConditionEnd",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "192701001",
+          "display": "Toxoplasma encephalitis (disorder)"
+        }
+      ],
+      "direct_transition": "Check Candidiasis Resolution"
+    },
+    "Check Candidiasis Resolution": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "transition": "End Candidiasis",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "20639004",
+                "display": "Candidiasis of esophagus (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Check AIDS"
+        }
+      ]
+    },
+    "End Candidiasis": {
+      "type": "ConditionEnd",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "20639004",
+          "display": "Candidiasis of esophagus (disorder)"
+        }
+      ],
+      "direct_transition": "Check AIDS"
+    },
+    "Check AIDS": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "transition": "Terminal",
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "hiv_cd4",
+            "operator": ">=",
+            "value": 200
+          }
+        },
+        {
+          "transition": "Check PCP Risk",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "62479008",
+                "display": "Acquired immune deficiency syndrome (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "AIDS"
+        }
+      ]
+    },
+    "AIDS": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_aids",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "62479008",
+          "display": "Acquired immune deficiency syndrome (disorder)"
+        }
+      ],
+      "direct_transition": "Check PCP Risk"
+    },
+    "Check PCP Risk": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 198335,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 198334,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 197558,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 308429,
+                    "display": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "distributions": [
+            {
+              "transition": "Pneumocystis Pneumonia",
+              "distribution": 0.01
+            },
+            {
+              "transition": "Check Toxoplasmosis Risk",
+              "distribution": 0.99
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "transition": "Pneumocystis Pneumonia",
+              "distribution": 0.084
+            },
+            {
+              "transition": "Check Toxoplasmosis Risk",
+              "distribution": 0.916
+            }
+          ]
+        }
+      ]
+    },
+    "Check Toxoplasmosis Risk": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_cd4",
+                "operator": ">=",
+                "value": 100
+              },
+              {
+                "condition_type": "Not",
+                "condition": {
+                  "condition_type": "Attribute",
+                  "attribute": "toxoplasma_positive",
+                  "operator": "==",
+                  "value": true
+                }
+              }
+            ]
+          },
+          "transition": "Check MAC Risk"
+        },
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 198335,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 198182,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 308429,
+                    "display": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "distributions": [
+            {
+              "transition": "Toxoplasma Encephalitis",
+              "distribution": 0.005
+            },
+            {
+              "transition": "Check MAC Risk",
+              "distribution": 0.995
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "transition": "Toxoplasma Encephalitis",
+              "distribution": 0.05
+            },
+            {
+              "transition": "Check MAC Risk",
+              "distribution": 0.95
+            }
+          ]
+        }
+      ]
+    },
+    "Check MAC Risk": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_cd4",
+                "operator": ">=",
+                "value": 50
+              },
+              {
+                "condition_type": "Active Condition",
+                "codes": [
+                  {
+                    "system": "SNOMED-CT",
+                    "code": "371687002",
+                    "display": "Disseminated infection caused by Mycobacterium avium-intracellulare group (disorder)"
+                  }
+                ]
+              }
+            ]
+          },
+          "transition": "Check Candidiasis Risk"
+        },
+        {
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 204844,
+                    "display": ""
+                  }
+                ]
+              },
+              {
+                "condition_type": "Active Medication",
+                "codes": [
+                  {
+                    "system": "RxNorm",
+                    "code": 197517,
+                    "display": ""
+                  }
+                ]
+              }
+            ]
+          },
+          "distributions": [
+            {
+              "transition": "Disseminated MAC",
+              "distribution": 0.04
+            },
+            {
+              "transition": "Check Candidiasis Risk",
+              "distribution": 0.96
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "transition": "Disseminated MAC",
+              "distribution": 0.1
+            },
+            {
+              "transition": "Check Candidiasis Risk",
+              "distribution": 0.9
+            }
+          ]
+        }
+      ]
+    },
+    "Check Candidiasis Risk": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "hiv_cd4",
+            "operator": "<",
+            "value": 100
+          },
+          "distributions": [
+            {
+              "transition": "Esophageal Candidiasis",
+              "distribution": 0.05
+            },
+            {
+              "transition": "Check Kaposi Sarcoma Risk",
+              "distribution": 0.95
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "transition": "Esophageal Candidiasis",
+              "distribution": 0.02
+            },
+            {
+              "transition": "Check Kaposi Sarcoma Risk",
+              "distribution": 0.98
+            }
+          ]
+        }
+      ]
+    },
+    "Check Kaposi Sarcoma Risk": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "109385007",
+                "display": "Kaposi's sarcoma (disorder)"
+              }
+            ]
+          },
+          "transition": "Terminal"
+        },
+        {
+          "condition": {
+            "condition_type": "Gender",
+            "gender": "M"
+          },
+          "distributions": [
+            {
+              "transition": "Kaposi Sarcoma",
+              "distribution": 0.01
+            },
+            {
+              "transition": "Terminal",
+              "distribution": 0.99
+            }
+          ]
+        },
+        {
+          "distributions": [
+            {
+              "transition": "Kaposi Sarcoma",
+              "distribution": 0.002
+            },
+            {
+              "transition": "Terminal",
+              "distribution": 0.998
+            }
+          ]
+        }
+      ]
+    },
+    "Pneumocystis Pneumonia": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_pcp",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "415125002",
+          "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+        }
+      ],
+      "direct_transition": "PCP Bronchoscopy"
+    },
+    "PCP Bronchoscopy": {
+      "type": "Procedure",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "397397002",
+          "display": "Bronchoscopy and bronchoalveolar lavage (procedure)"
+        }
+      ],
+      "exact": {
+        "quantity": 15,
+        "unit": "minutes"
+      },
+      "reason": "hiv_pcp",
+      "direct_transition": "Check Toxoplasmosis Risk"
+    },
+    "Toxoplasma Encephalitis": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_toxoplasma_encephalitis",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "192701001",
+          "display": "Toxoplasma encephalitis (disorder)"
+        }
+      ],
+      "direct_transition": "Brain CT"
+    },
+    "Brain CT": {
+      "type": "Procedure",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "34227000",
+          "display": "Computerized axial tomography of brain (procedure)"
+        }
+      ],
+      "exact": {
+        "quantity": 15,
+        "unit": "minutes"
+      },
+      "reason": "hiv_toxoplasma_encephalitis",
+      "direct_transition": "Check MAC Risk"
+    },
+    "Disseminated MAC": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_mac",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "371687002",
+          "display": "Disseminated infection caused by Mycobacterium avium-intracellulare group (disorder)"
+        }
+      ],
+      "direct_transition": "MAC Blood Culture"
+    },
+    "MAC Blood Culture": {
+      "type": "Procedure",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "104183008",
+          "display": "Blood culture for MAC (procedure)"
+        }
+      ],
+      "exact": {
+        "quantity": 15,
+        "unit": "minutes"
+      },
+      "reason": "hiv_mac",
+      "direct_transition": "Check Candidiasis Risk"
+    },
+    "Esophageal Candidiasis": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_esophageal_candidiasis",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "20639004",
+          "display": "Candidiasis of esophagus (disorder)"
+        }
+      ],
+      "direct_transition": "Check Kaposi Sarcoma Risk"
+    },
+    "Kaposi Sarcoma": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "hiv_kaposi_sarcoma",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "109385007",
+          "display": "Kaposi's sarcoma (disorder)"
+        }
+      ],
+      "direct_transition": "Skin Biopsy"
+    },
+    "Skin Biopsy": {
+      "type": "Procedure",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "240977001",
+          "display": "Biopsy of skin (procedure)"
+        }
+      ],
+      "exact": {
+        "quantity": 15,
+        "unit": "minutes"
+      },
+      "reason": "hiv_kaposi_sarcoma",
+      "direct_transition": "Terminal"
+    }
+  },
+  "gmf_version": 2
+}
