@@ -92,13 +92,23 @@ public class HivAidsDefiningIllnessesTest {
   }
 
   @Test
-  public void excludesChildren() {
-    person.attributes.put(Person.BIRTHDATE, TestHelper.timestamp(2007, 1, 2, 0, 0, 0));
+  public void excludesChildrenUnderSixPerCdc2014Staging() {
+    person.attributes.put(Person.BIRTHDATE, TestHelper.timestamp(2014, 1, 2, 0, 0, 0));
     person.attributes.remove(Person.BIRTHDATE_AS_LOCALDATE);
     assertEquals("Terminal", transition("Initial"));
-    person.attributes.put(Person.BIRTHDATE, TestHelper.timestamp(2007, 1, 1, 0, 0, 0));
+    person.attributes.put(Person.BIRTHDATE, TestHelper.timestamp(2014, 1, 1, 0, 0, 0));
     person.attributes.remove(Person.BIRTHDATE_AS_LOCALDATE);
-    assertEquals("Check PCP Resolution", transition("Initial"));
+    assertEquals("Check Candidiasis Resolution", transition("Initial"));
+  }
+
+  @Test
+  public void activePcpAndToxoplasmosisAreNotDiagnosedAgain() {
+    person.attributes.put("toxoplasma_positive", true);
+    doReturn(0.0).when(person).rand();
+    person.record.conditionStart(time, PCP);
+    assertEquals("Check Toxoplasmosis Risk", transition("Check PCP Risk"));
+    person.record.conditionStart(time, TOXO);
+    assertEquals("Check MAC Risk", transition("Check Toxoplasmosis Risk"));
   }
 
   @Test
@@ -207,7 +217,7 @@ public class HivAidsDefiningIllnessesTest {
   }
 
   @Test
-  public void recoveryResolvesAcuteIllnessesButPreservesAidsAndChronicIllnesses()
+  public void nextVisitResolvesCandidiasisAndLeavesTreatedIllnessesToTreatmentModules()
       throws Exception {
     person.attributes.put("toxoplasma_positive", true);
     doReturn(0.0).when(person).rand();
@@ -218,14 +228,13 @@ public class HivAidsDefiningIllnessesTest {
     person.attributes.put("hiv_cd4", 500);
     long later = time + Utilities.convertTime("months", 3);
     visit(visits, later);
-    for (String code : new String[] {PCP, TOXO, CANDIDIASIS}) {
-      assertFalse(person.record.conditionActive(code));
-      assertEquals(later, person.record.encounters.get(0).conditions.stream()
-          .filter(entry -> entry.type.equals(code)).findFirst().get().stop);
-    }
+    assertFalse(person.record.conditionActive(CANDIDIASIS));
+    assertEquals(later, person.record.encounters.get(0).conditions.stream()
+        .filter(entry -> entry.type.equals(CANDIDIASIS)).findFirst().get().stop);
     assertEquals(aids, person.record.present.get(AIDS));
-    assertTrue(person.record.conditionActive(MAC));
-    assertTrue(person.record.conditionActive(KAPOSI));
+    for (String code : new String[] {PCP, TOXO, MAC, KAPOSI}) {
+      assertTrue(code, person.record.conditionActive(code));
+    }
     assertTrue(person.record.medicationActive("198335"));
     assertTrue(person.record.encounters.get(1).conditions.isEmpty());
   }

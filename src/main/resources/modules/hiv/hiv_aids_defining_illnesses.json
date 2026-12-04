@@ -1,16 +1,20 @@
 {
   "name": "hiv_aids_defining_illnesses",
   "remarks": [
-    "A simplified AIDS-defining illness model for adults and adolescents with diagnosed HIV.",
+    "A simplified AIDS-defining illness model for people with diagnosed HIV, aged 6 years or older.",
     "Called within hiv_care monitoring encounters, using existing HIV, CD4 and prophylaxis attributes.",
-    "No independent HIV incidence, ART, prophylaxis prescriptions or mortality are introduced.",
+    "The age cutoff follows the 2014 CDC case definition, which applies the CD4 < 200 stage 3 threshold and",
+    "the opportunistic illness list to adults, adolescents and children aged >= 6 years. hiv_cd4 currently only",
+    "sets CD4 from age 13, so in practice the module runs for adults and adolescents.",
     "CD4 < 200 cells/uL records AIDS permanently. New PCP, esophageal candidiasis and Kaposi sarcoma",
     "are restricted to CD4 < 200; toxoplasmic encephalitis also requires positive serology and CD4 < 100;",
     "disseminated MAC requires CD4 < 50. These risk gates are modeling simplifications, not exclusions",
     "from the clinical AIDS case definition. Active prophylaxis lowers PCP, toxoplasmosis and MAC risk.",
-    "PCP, toxoplasmosis and candidiasis resolve at the next monitoring visit (3-6 months).",
+    "PCP and toxoplasmosis are treated by the hiv_pcp_treatment and hiv_toxoplasmosis_treatment modules,",
+    "which resolve them after a standard course and then give secondary prophylaxis until CD4 recovers.",
+    "A new episode is not diagnosed while one is active. Candidiasis resolves at the next monitoring visit.",
     "MAC and Kaposi sarcoma remain active; treatment, relapse and recovery for them are not modeled.",
-    "This module records diagnoses and selected diagnostic procedures only. Existing HIV care remains unchanged.",
+    "This module records diagnoses and selected diagnostic procedures only.",
     "Per-visit probabilities are illustrative synthetic-data parameters, not a calibrated clinical model.",
     "The unprotected PCP parameter (0.084) follows a reported six-month risk; other probabilities and",
     "prophylaxis reductions are illustrative. Visits vary in length and risks are not time-normalized.",
@@ -51,64 +55,8 @@
               {
                 "condition_type": "Age",
                 "operator": "<",
-                "quantity": 13,
+                "quantity": 6,
                 "unit": "years"
-              }
-            ]
-          }
-        },
-        {
-          "transition": "Check PCP Resolution"
-        }
-      ]
-    },
-    "Terminal": {
-      "type": "Terminal"
-    },
-    "Check PCP Resolution": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "transition": "End PCP",
-          "condition": {
-            "condition_type": "Active Condition",
-            "codes": [
-              {
-                "system": "SNOMED-CT",
-                "code": "415125002",
-                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
-              }
-            ]
-          }
-        },
-        {
-          "transition": "Check Toxoplasmosis Resolution"
-        }
-      ]
-    },
-    "End PCP": {
-      "type": "ConditionEnd",
-      "codes": [
-        {
-          "system": "SNOMED-CT",
-          "code": "415125002",
-          "display": "Pneumocystosis jirovecii pneumonia (disorder)"
-        }
-      ],
-      "direct_transition": "Check Toxoplasmosis Resolution"
-    },
-    "Check Toxoplasmosis Resolution": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "transition": "End Toxoplasmosis",
-          "condition": {
-            "condition_type": "Active Condition",
-            "codes": [
-              {
-                "system": "SNOMED-CT",
-                "code": "192701001",
-                "display": "Toxoplasma encephalitis (disorder)"
               }
             ]
           }
@@ -118,16 +66,8 @@
         }
       ]
     },
-    "End Toxoplasmosis": {
-      "type": "ConditionEnd",
-      "codes": [
-        {
-          "system": "SNOMED-CT",
-          "code": "192701001",
-          "display": "Toxoplasma encephalitis (disorder)"
-        }
-      ],
-      "direct_transition": "Check Candidiasis Resolution"
+    "Terminal": {
+      "type": "Terminal"
     },
     "Check Candidiasis Resolution": {
       "type": "Simple",
@@ -206,6 +146,19 @@
     "Check PCP Risk": {
       "type": "Simple",
       "complex_transition": [
+        {
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          },
+          "transition": "Check Toxoplasmosis Risk"
+        },
         {
           "condition": {
             "condition_type": "Or",
@@ -298,6 +251,16 @@
                   "operator": "==",
                   "value": true
                 }
+              },
+              {
+                "condition_type": "Active Condition",
+                "codes": [
+                  {
+                    "system": "SNOMED-CT",
+                    "code": "192701001",
+                    "display": "Toxoplasma encephalitis (disorder)"
+                  }
+                ]
               }
             ]
           },
