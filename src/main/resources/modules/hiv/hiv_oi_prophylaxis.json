@@ -370,6 +370,26 @@
           }
         },
         {
+          "transition": "Terminal",
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_pcp_care",
+                "operator": "==",
+                "value": true
+              },
+              {
+                "condition_type": "Attribute",
+                "attribute": "hiv_toxoplasmosis_care",
+                "operator": "==",
+                "value": true
+              }
+            ]
+          }
+        },
+        {
           "transition": "PCP/Toxo PPx",
           "condition": {
             "condition_type": "Attribute",

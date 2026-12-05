@@ -1,0 +1,42 @@
+{
+  "name": "hiv_aids_defining_illnesses_visits",
+  "remarks": [
+    "Repeating ambulatory visits every 3 months that call the hiv/hiv_aids_defining_illnesses submodule."
+  ],
+  "states": {
+    "Initial": {
+      "type": "Initial",
+      "direct_transition": "Visit"
+    },
+    "Visit": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "direct_transition": "AIDS-Defining Illnesses"
+    },
+    "AIDS-Defining Illnesses": {
+      "type": "CallSubmodule",
+      "submodule": "hiv/hiv_aids_defining_illnesses",
+      "direct_transition": "End Visit"
+    },
+    "End Visit": {
+      "type": "EncounterEnd",
+      "direct_transition": "Wait"
+    },
+    "Wait": {
+      "type": "Delay",
+      "exact": {
+        "quantity": 3,
+        "unit": "months"
+      },
+      "direct_transition": "Visit"
+    }
+  },
+  "gmf_version": 2
+}

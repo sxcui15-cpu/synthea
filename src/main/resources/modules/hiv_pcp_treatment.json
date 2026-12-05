@@ -1,0 +1,385 @@
+{
+  "name": "hiv_pcp_treatment",
+  "remarks": [
+    "Treatment and secondary prophylaxis for Pneumocystis pneumonia (PCP) diagnosed by hiv/hiv_aids_defining_illnesses.",
+    "Treatment: TMP-SMX DS 2 tablets three times daily for 21 days (weight-based dosing simplified).",
+    "Moderate-to-severe disease (an illustrative 50% of cases) adds prednisone 40 mg twice daily, tapered to",
+    "40 mg daily on days 6-10 and 20 mg daily on days 11-21. The prescription records the starting dose only.",
+    "At the day-21 follow-up the course ends, PCP resolves and TMP-SMX DS once daily starts as secondary prophylaxis.",
+    "Prophylaxis is reviewed about every 3 months and stops once CD4 >= 200 at two consecutive reviews (>= 3 months),",
+    "and restarts if CD4 later falls below 200. A new PCP episode restarts treatment.",
+    "hiv_pcp_care is true during treatment and prophylaxis so hiv_oi_prophylaxis does not change or stop the shared TMP-SMX.",
+    "Alternatives for sulfa allergy and treatment failure are not modeled.",
+    "Source: https://clinicalinfo.hiv.gov/en/guidelines/hiv-clinical-guidelines-adult-and-adolescent-opportunistic-infections/pneumocystis"
+  ],
+  "states": {
+    "Initial": {
+      "type": "Initial",
+      "direct_transition": "Wait for Diagnosis"
+    },
+    "Wait for Diagnosis": {
+      "type": "Guard",
+      "allow": {
+        "condition_type": "Active Condition",
+        "codes": [
+          {
+            "system": "SNOMED-CT",
+            "code": "415125002",
+            "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+          }
+        ]
+      },
+      "direct_transition": "Treatment Encounter"
+    },
+    "Treatment Encounter": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "hiv_pcp",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "direct_transition": "Mark Care Active"
+    },
+    "Mark Care Active": {
+      "type": "SetAttribute",
+      "attribute": "hiv_pcp_care",
+      "value": true,
+      "direct_transition": "Stop Current Regimen"
+    },
+    "Stop Current Regimen": {
+      "type": "MedicationEnd",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "198335",
+          "display": "sulfamethoxazole 800 MG / trimethoprim 160 MG Oral Tablet"
+        }
+      ],
+      "direct_transition": "TMP-SMX Treatment"
+    },
+    "TMP-SMX Treatment": {
+      "type": "MedicationOrder",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "198335",
+          "display": "sulfamethoxazole 800 MG / trimethoprim 160 MG Oral Tablet"
+        }
+      ],
+      "reason": "hiv_pcp",
+      "chronic": false,
+      "prescription": {
+        "dosage": {
+          "amount": 2,
+          "frequency": 3,
+          "period": 1,
+          "unit": "days"
+        },
+        "duration": {
+          "quantity": 21,
+          "unit": "days"
+        }
+      },
+      "direct_transition": "Moderate to Severe Check"
+    },
+    "Moderate to Severe Check": {
+      "type": "Simple",
+      "distributed_transition": [
+        {
+          "transition": "Prednisone",
+          "distribution": 0.5
+        },
+        {
+          "transition": "End Treatment Encounter",
+          "distribution": 0.5
+        }
+      ]
+    },
+    "End Treatment Encounter": {
+      "type": "EncounterEnd",
+      "direct_transition": "Treatment Course"
+    },
+    "Treatment Course": {
+      "type": "Delay",
+      "exact": {
+        "quantity": 21,
+        "unit": "days"
+      },
+      "direct_transition": "Follow-up Encounter"
+    },
+    "Follow-up Encounter": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "hiv_pcp",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "direct_transition": "End Treatment"
+    },
+    "End Treatment": {
+      "type": "MedicationEnd",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "198335",
+          "display": "sulfamethoxazole 800 MG / trimethoprim 160 MG Oral Tablet"
+        },
+        {
+          "system": "RxNorm",
+          "code": "312615",
+          "display": "prednisone 20 MG Oral Tablet"
+        }
+      ],
+      "direct_transition": "End Condition"
+    },
+    "End Condition": {
+      "type": "ConditionEnd",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "415125002",
+          "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+        }
+      ],
+      "direct_transition": "TMP-SMX Secondary Prophylaxis"
+    },
+    "TMP-SMX Secondary Prophylaxis": {
+      "type": "MedicationOrder",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "198335",
+          "display": "sulfamethoxazole 800 MG / trimethoprim 160 MG Oral Tablet"
+        }
+      ],
+      "reason": "hiv_pcp",
+      "chronic": true,
+      "prescription": {
+        "dosage": {
+          "amount": 1,
+          "frequency": 1,
+          "period": 1,
+          "unit": "days"
+        },
+        "duration": {
+          "quantity": 1,
+          "unit": "months"
+        },
+        "refills": 12
+      },
+      "assign_to_attribute": "hiv_pcp_secondary_ppx",
+      "direct_transition": "Reset Recovery Count"
+    },
+    "Reset Recovery Count": {
+      "type": "SetAttribute",
+      "attribute": "hiv_pcp_cd4_recovered_reviews",
+      "value": 0,
+      "direct_transition": "End Follow-up Encounter"
+    },
+    "End Follow-up Encounter": {
+      "type": "EncounterEnd",
+      "direct_transition": "Review Mark"
+    },
+    "Review Mark": {
+      "type": "Simple",
+      "direct_transition": "Wait for Review"
+    },
+    "Wait for Review": {
+      "type": "Guard",
+      "allow": {
+        "condition_type": "Or",
+        "conditions": [
+          {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          },
+          {
+            "condition_type": "Not",
+            "condition": {
+              "condition_type": "PriorState",
+              "name": "Review Mark",
+              "within": {
+                "quantity": 3,
+                "unit": "months"
+              }
+            }
+          }
+        ]
+      },
+      "direct_transition": "Review"
+    },
+    "Review": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "transition": "Treatment Encounter",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Count Recovered Review",
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "hiv_cd4",
+            "operator": ">=",
+            "value": 200
+          }
+        },
+        {
+          "transition": "Reset Recovery Count At Review"
+        }
+      ]
+    },
+    "Count Recovered Review": {
+      "type": "Counter",
+      "attribute": "hiv_pcp_cd4_recovered_reviews",
+      "action": "increment",
+      "conditional_transition": [
+        {
+          "transition": "Stop Maintenance",
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "hiv_pcp_cd4_recovered_reviews",
+            "operator": ">=",
+            "value": 2
+          }
+        },
+        {
+          "transition": "Review Mark"
+        }
+      ]
+    },
+    "Reset Recovery Count At Review": {
+      "type": "SetAttribute",
+      "attribute": "hiv_pcp_cd4_recovered_reviews",
+      "value": 0,
+      "direct_transition": "Review Mark"
+    },
+    "Stop Maintenance": {
+      "type": "MedicationEnd",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "198335",
+          "display": "sulfamethoxazole 800 MG / trimethoprim 160 MG Oral Tablet"
+        }
+      ],
+      "direct_transition": "Mark Care Inactive"
+    },
+    "Mark Care Inactive": {
+      "type": "SetAttribute",
+      "attribute": "hiv_pcp_care",
+      "value": false,
+      "direct_transition": "Wait for Relapse Risk"
+    },
+    "Wait for Relapse Risk": {
+      "type": "Guard",
+      "allow": {
+        "condition_type": "Or",
+        "conditions": [
+          {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          },
+          {
+            "condition_type": "Attribute",
+            "attribute": "hiv_cd4",
+            "operator": "<",
+            "value": 200
+          }
+        ]
+      },
+      "conditional_transition": [
+        {
+          "transition": "Treatment Encounter",
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "415125002",
+                "display": "Pneumocystosis jirovecii pneumonia (disorder)"
+              }
+            ]
+          }
+        },
+        {
+          "transition": "Restart Encounter"
+        }
+      ]
+    },
+    "Restart Encounter": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "hiv_diagnosis",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "direct_transition": "Mark Care Restarted"
+    },
+    "Mark Care Restarted": {
+      "type": "SetAttribute",
+      "attribute": "hiv_pcp_care",
+      "value": true,
+      "direct_transition": "TMP-SMX Secondary Prophylaxis"
+    },
+    "Prednisone": {
+      "type": "MedicationOrder",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "312615",
+          "display": "prednisone 20 MG Oral Tablet"
+        }
+      ],
+      "reason": "hiv_pcp",
+      "chronic": false,
+      "prescription": {
+        "dosage": {
+          "amount": 2,
+          "frequency": 2,
+          "period": 1,
+          "unit": "days"
+        },
+        "duration": {
+          "quantity": 21,
+          "unit": "days"
+        }
+      },
+      "direct_transition": "End Treatment Encounter"
+    }
+  },
+  "gmf_version": 2
+}
